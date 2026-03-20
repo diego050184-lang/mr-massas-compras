@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { supabase } from "./lib/supabase";
 import { estoqueInicial } from "./dados/estoque";
 import { receitasBase } from "./dados/receitas";
 import * as XLSX from "xlsx";
@@ -25,14 +26,37 @@ export default function App() {
 });
 
   const [busca, setBusca] = useState("");
+  const [statusSupabase, setStatusSupabase] = useState("testando...");
 
   useEffect(() => {
     localStorage.setItem("mrmassas_estoque", JSON.stringify(estoque));
   }, [estoque]);
 
-  useEffect(() => {
-  localStorage.setItem("mrmassas_pedidos", JSON.stringify(pedidos));
-}, [pedidos]);
+ useEffect(() => {
+  async function testarConexao() {
+    try {
+      const { data, error, status } = await supabase
+        .from("insumos")
+        .select("*")
+        .limit(5);
+
+      console.log("STATUS:", status);
+      console.log("DADOS:", data);
+      console.log("ERRO:", error);
+
+      if (error) {
+        setStatusSupabase(`erro: ${error.message}`);
+      } else {
+        setStatusSupabase(`conectado: ${data?.length ?? 0} registro(s)`);
+      }
+    } catch (erro) {
+      console.error("ERRO GERAL:", erro);
+      setStatusSupabase(`erro geral: ${erro.message}`);
+    }
+  }
+
+  testarConexao();
+}, []);
 
 function limparPedidos() {
   const zerados = gerarPedidosIniciais(receitasBase);
@@ -95,6 +119,9 @@ function exportarExcel() {
           <h1 style={styles.h1}>Sistema de Compras • Mr. Massas</h1>
           <p style={styles.sub}>
             Lance os pedidos e o sistema calcula automaticamente os insumos necessários.
+          </p>
+          <p style={{ color: "#2563eb", fontWeight: "bold" }}>
+             Supabase: {statusSupabase}
           </p>
         </div>
 
